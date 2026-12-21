@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rainbow Snake - Toxic Enemies Edition</title>
+    <style>
+        :root {
+            --bg-color: #040509;
+            --accent-color: #00f3ff;
+            --pink-color: #ff007f;
+            --card-bg: rgba(15, 23, 42, 0.75);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: #060812;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+        }
+
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .hud-box {
+            background: rgba(0, 0, 0, 0.65);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(4, 5, 9, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            z-index: 10;
+            padding: 20px;
+        }
+
+        .overlay.hidden { display: none; }
+
+        .overlay h1 {
+            font-size: 2.8rem;
+            color: #fff;
+            text-shadow: 0 0 15px var(--accent-color), 0 0 30px var(--pink-color);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-align: center;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .menu-card {
+            background: var(--card-bg);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+        }
+
+        .menu-card h3 {
+            font-size: 1rem;
+            color: #88a;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .menu-card .val {
+            font-size: 1.6rem;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .level-select-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .lvl-arrow {
+            background: rgba(0, 243, 255, 0.2);
+            border: 1px solid var(--accent-color);
+            color: #fff;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toggle-btn {
+            background: rgba(0, 243, 255, 0.2);
+            border: 1px solid var(--accent-color);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-start {
+            background: linear-gradient(45deg, var(--pink-color), #7928ca);
+            color: #fff;
+            border: none;
+            padding: 16px 50px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(255, 0, 127, 0.6);
+            text-transform: uppercase;
+        }
+
+        .btn-home {
+            background: linear-gradient(45deg, #00f3ff, #0055ff);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.5);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .boost-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, #ff007f, #b00058);
+            border-radius: 50%;
+            border: 3px solid #fff;
+            color: #fff;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 5;
+            box-shadow: 0 0 20px rgba(255, 0, 127, 0.8);
+            touch-action: manipulation;
+        }
+
+        @media (min-width: 768px) {
+            .boost-btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="hud">
+        <div class="hud-box">SCORE: <span id="score" style="color: #00f3ff;">0</span></div>
+        <div class="hud-box">LEVEL: <span id="current-lvl-display" style="color: #ff007f;">1</span>/400</div>
+    </div>
+
+    <!-- MAIN MENU SCREEN -->
+    <div id="start-screen" class="overlay">
+        <h1>SNAKE ZONE</h1>
+        
+        <div class="grid-container">
+            <div class="menu-card">
+                <h3>🎮 Select Level</h3>
+                <div class="level-select-box">
+                    <button class="lvl-arrow" onclick="changeLevel(-1)">-</button>
+                    <div class="val" id="selected-lvl-val">1</div>
+                    <button class="lvl-arrow" onclick="changeLevel(1)">+</button>
+                </div>
+            </div>
+
+            <div class="menu-card">
+                <h3>⚙️ Settings</h3>
+                <button class="toggle-btn" id="sound-toggle" onclick="toggleSound()">Sound: ON</button>
+            </div>
+
+            <div class="menu-card">
+                <h3>🪙 Coins</h3>
+                <div class="val" id="menu-coins">0</div>
+            </div>
+
+            <div class="menu-card">
+                <h3>🏆 High Score</h3>
+                <div class="val" id="menu-high-score">0</div>
+            </div>
+        </div>
+
+        <button class="btn-start" id="start-btn" style="margin-top: 10px;">PLAY NOW</button>
+    </div>
+
+    <!-- GAME OVER SCREEN (Restart & Home Options) -->
+    <div id="game-over-screen" class="overlay hidden">
+        <h1 style="color: var(--pink-color); text-shadow: 0 0 15px var(--pink-color);">GAME OVER</h1>
+        <p style="font-size: 1.3rem;">Final Score: <span id="final-score" style="color: var(--accent-color);">0</span></p>
+        
+        <div class="button-group">
+            <button class="btn-start" id="restart-btn">Try Again</button>
+            <button class="btn-start btn-home" id="home-btn">Main Menu</button>
+        </div>
+    </div>
+
+    <div class="boost-btn" id="boost-btn">BOOST</div>
+
+<script>
+    let audioCtx = null;
+    let soundEnabled = true;
+    let boostOscillator = null;
+    let boostGain = null;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-toggle').textContent = `Sound: ${soundEnabled ? 'ON' : 'OFF'}`;
+    }
+
+    function playEatSound() {
+        if (!audioCtx || !soundEnabled) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function playGameOverSound() {
+        if (!audioCtx || !soundEnabled) return;
+        stopBoostSound();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.6);
+        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+    }
+
+    function startBoostSound() {
+        if (!audioCtx || !soundEnabled || boostOscillator) return;
+        boostOscillator = audioCtx.createOscillator();
+        boostGain = audioCtx.createGain();
+        boostOscillator.type = 'sawtooth';
+        boostOscillator.frequency.setValueAtTime(120, audioCtx.currentTime);
+        boostGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        boostOscillator.connect(boostGain); boostGain.connect(audioCtx.destination);
+        boostOscillator.start();
+    }
+
+    function stopBoostSound() {
+        if (boostOscillator) {
+            boostOscillator.stop(); boostOscillator.disconnect(); boostOscillator = null;
+        }
+    }
+
+    let totalCoins = parseInt(localStorage.getItem('snake_coins')) || 0;
+    let highScore = parseInt(localStorage.getItem('snake_highscore')) || 0;
+    let selectedLevel = parseInt(localStorage.getItem('snake_unlocked_lvl')) || 1;
+
+    document.getElementById('menu-coins').textContent = totalCoins;
+    document.getElementById('menu-high-score').textContent = highScore;
+    document.getElementById('selected-lvl-val').textContent = selectedLevel;
+
+    function changeLevel(amount) {
+        selectedLevel += amount;
+        if (selectedLevel > 400) selectedLevel = 400;
+        if (selectedLevel < 1) selectedLevel = 1;
+        document.getElementById('selected-lvl-val').textContent = selectedLevel;
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('score');
+
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let isRunning = false;
+    let isBoosting = false;
+    let score = 0;
+    const WORLD_SIZE = 2500;
+    const mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+
+    let player = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, body: [], length: 20, radius: 14, angle: 0, speed: 3.5 };
+    let foods = [];
+    let enemies = []; // Moving Toxic Enemies
+
+    const FRUIT_TYPES = [
+        { icon: '🍎', points: 10 },
+        { icon: '🥭', points: 15 },
+        { icon: '🍇', points: 20 }
+    ];
+
+    function initGame() {
+        player.x = WORLD_SIZE / 2;
+        player.y = WORLD_SIZE / 2;
+        player.length = 20;
+        player.body = [];
+        for (let i = 0; i < player.length; i++) player.body.push({ x: player.x, y: player.y });
+
+        score = 0;
+        scoreDisplay.textContent = score;
+        document.getElementById('current-lvl-display').textContent = selectedLevel;
+        player.baseSpeed = 3 + (selectedLevel * 0.005);
+
+        foods = [];
+        for (let i = 0; i < 250; i++) spawnFruit();
+
+        // Spawn Toxic Moving Enemies based on level
+        enemies = [];
+        let enemyCount = Math.min(30, Math.floor(selectedLevel / 10) + 2);
+        for (let i = 0; i < enemyCount; i++) {
+            enemies.push({
+                x: Math.random() * (WORLD_SIZE - 400) + 200,
+                y: Math.random() * (WORLD_SIZE - 400) + 200,
+                radius: 16,
+                speed: 2 + Math.random() * 1.5,
+                angle: Math.random() * Math.PI * 2
+            });
+        }
+    }
+
+    function spawnFruit() {
+        foods.push({
+            x: Math.random() * (WORLD_SIZE - 100) + 50,
+            y: Math.random() * (WORLD_SIZE - 100) + 50,
+            type: FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)]
+        });
+    }
+
+    function setBoostState(state) {
+        if (isBoosting === state) return;
+        isBoosting = state;
+        if (isRunning) {
+            if (isBoosting) startBoostSound();
+            else stopBoostSound();
+        }
+    }
+
+    function gameLoop() {
+        if (!isRunning) return;
+
+        const headScreenX = canvas.width / 2;
+        const headScreenY = canvas.height / 2;
+        const targetAngle = Math.atan2(mouse.y - headScreenY, mouse.x - headScreenX);
+
+        let angleDiff = targetAngle - player.angle;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        
+        player.angle += angleDiff * 0.15;
+
+        player.speed = isBoosting && player.length > 15 ? player.baseSpeed * 1.8 : player.baseSpeed;
+        if (isBoosting && player.length > 15) player.length -= 0.03;
+
+        player.x += Math.cos(player.angle) * player.speed;
+        player.y += Math.sin(player.angle) * player.speed;
+
+        // Border Collision
+        if (player.x < 10 || player.x > WORLD_SIZE - 10 || player.y < 10 || player.y > WORLD_SIZE - 10) {
+            handleGameOver();
+            return;
+        }
+
+        // Move and Check Toxic Enemies Collision
+        for (let enemy of enemies) {
+            enemy.x += Math.cos(enemy.angle) * enemy.speed;
+            enemy.y += Math.sin(enemy.angle) * enemy.speed;
+
+            // Bounce off world borders
+            if (enemy.x < 50 || enemy.x > WORLD_SIZE - 50) enemy.angle = Math.PI - enemy.angle;
+            if (enemy.y < 50 || enemy.y > WORLD_SIZE - 50) enemy.angle = -enemy.angle;
+
+            // Check touch with player head
+            if (Math.hypot(player.x - enemy.x, player.y - enemy.y) < player.radius + enemy.radius) {
+                handleGameOver();
+                return;
+            }
+        }
+
+        player.body.unshift({ x: player.x, y: player.y });
+        while (player.body.length > Math.floor(player.length * 2.5)) player.body.pop();
+
+        const cameraX = player.x - canvas.width / 2;
+        const cameraY = player.y - canvas.height / 2;
+
+        drawVisuals(cameraX, cameraY);
+        requestAnimationFrame(gameLoop);
+    }
+
+    function drawVisuals(cameraX, cameraY) {
+        ctx.fillStyle = '#040509';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.04)';
+        ctx.lineWidth = 1;
+        const gridSize = 100;
+        const startX = -cameraX % gridSize;
+        const startY = -cameraY % gridSize;
+
+        for (let x = startX; x < canvas.width; x += gridSize) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = startY; y < canvas.height; y += gridSize) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+
+        // Draw Toxic Enemies (Red Glowing Spikes/Worms)
+        enemies.forEach(enemy => {
+            const screenX = enemy.x - cameraX;
+            const screenY = enemy.y - cameraY;
+            if (screenX > -40 && screenX < canvas.width + 40 && screenY > -40 && screenY < canvas.height + 40) {
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, enemy.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ff2200';
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ff0000';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Inner core
+                ctx.fillStyle = '#ffff00';
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+
+        // Draw Fruits
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        foods.forEach((f, idx) => {
+            const screenX = f.x - cameraX;
+            const screenY = f.y - cameraY;
+            if (screenX > -30 && screenX < canvas.width + 30 && screenY > -30 && screenY < canvas.height + 30) {
+                ctx.font = '24px serif';
+                ctx.fillText(f.type.icon, screenX, screenY);
+            }
+
+            if (Math.hypot(player.x - f.x, player.y - f.y) < player.radius + 12) {
+                player.length += f.type.points * 0.05;
+                score += f.type.points;
+                totalCoins += 1;
+                scoreDisplay.textContent = Math.floor(score);
+                playEatSound();
+                foods.splice(idx, 1);
+                spawnFruit();
+            }
+        });
+
+        // Draw Snake
+        for (let i = player.body.length - 1; i >= 0; i--) {
+            if (i % 2 !== 0) continue;
+            const p = player.body[i];
+            const screenX = p.x - cameraX;
+            const screenY = p.y - cameraY;
+
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, player.radius, 0, Math.PI * 2);
+
+            if (i === 0) {
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowBlur = 15; ctx.shadowColor = '#00ffff';
+                ctx.fill(); ctx.shadowBlur = 0;
+            } else {
+                const hue = (i * 8 + Date.now() * 0.05) % 360;
+                ctx.fillStyle = `hsl(${hue}, 100%, 55%)`;
+                ctx.fill();
+            }
+        }
+    }
+
+    function handleGameOver() {
+        isRunning = false;
+        playGameOverSound();
+        
+        if (score > highScore) {
+            highScore = Math.floor(score);
+            localStorage.setItem('snake_highscore', highScore);
+        }
+        localStorage.setItem('snake_coins', totalCoins);
+
+        if (score >= selectedLevel * 50 && selectedLevel < 400) {
+            selectedLevel++;
+            localStorage.setItem('snake_unlocked_lvl', selectedLevel);
+        }
+
+        document.getElementById('menu-coins').textContent = totalCoins;
+        document.getElementById('menu-high-score').textContent = highScore;
+        document.getElementById('selected-lvl-val').textContent = selectedLevel;
+
+        document.getElementById('final-score').textContent = Math.floor(score);
+        document.getElementById('game-over-screen').classList.remove('hidden');
+    }
+
+    function startGame() {
+        initAudio();
+        initGame();
+        isRunning = true;
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-over-screen').classList.add('hidden');
+        gameLoop();
+    }
+
+    // Controls
+    window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+    window.addEventListener('touchmove', e => {
+        if (isRunning) {
+            e.preventDefault();
+            mouse.x = e.touches[0].clientX;
+            mouse.y = e.touches[0].clientY;
+        }
+    }, { passive: false });
+
+    window.addEventListener('mousedown', () => setBoostState(true));
+    window.addEventListener('mouseup', () => setBoostState(false));
+    window.addEventListener('keydown', e => { if (e.code === 'Space') setBoostState(true); });
+    window.addEventListener('keyup', e => { if (e.code === 'Space') setBoostState(false); });
+
+    const boostBtn = document.getElementById('boost-btn');
+    boostBtn.addEventListener('touchstart', (e) => { e.preventDefault(); setBoostState(true); });
+    boostBtn.addEventListener('touchend', (e) => { e.preventDefault(); setBoostState(false); });
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    
+    // Try Again Button
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // Main Menu / Home Button
+    document.getElementById('home-btn').addEventListener('click', () => {
+        document.getElementById('game-over-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    });
+</script>
+
+</body>
+</html>
